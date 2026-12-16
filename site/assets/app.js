@@ -97,7 +97,12 @@ function sweep() {
   $$('path', svg).forEach(p => { p.setAttribute('d', d); p.setAttribute('stroke-dasharray', '.34 1.4'); p.animate([{ strokeDashoffset: '.34' }, { strokeDashoffset: '-1.02' }], { duration: 820, easing: 'cubic-bezier(.55,0,.25,1)' }); });
   sw.animate([{ opacity: 0 }, { opacity: 1, offset: .12 }, { opacity: 1, offset: .75 }, { opacity: 0 }], { duration: 820 });
 }
-function jump(y) { const h = document.documentElement; h.style.scrollBehavior = 'auto'; scrollTo(0, Math.max(0, y)); h.style.scrollBehavior = ''; }
+function jump(y) {
+  const h = document.documentElement, top = Math.max(0, y);
+  h.style.scrollBehavior = 'auto';
+  try { scrollTo({ top, left: 0, behavior: 'instant' }); } catch (e) { scrollTo(0, top); }
+  h.style.scrollBehavior = '';
+}
 function scrollToEl(el, smooth = true) {
   if (!el) return;
   const y = el.getBoundingClientRect().top + scrollY - 84;
