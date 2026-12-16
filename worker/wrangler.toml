@@ -1,0 +1,29 @@
+# 量化交易从零到一 · Notion 连接与网页搜索 Worker
+# 部署步骤见同目录 README.md。
+
+name = "quant-kb-notion"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+
+# 会话与 OAuth state 存在 Workers KV 里。
+# 运行 `npx wrangler kv namespace create SESSIONS`，把输出里的 id 粘贴到下面替换占位符。
+[[kv_namespaces]]
+binding = "SESSIONS"
+id = "REPLACE_WITH_YOUR_KV_NAMESPACE_ID"
+
+[vars]
+# 允许调用本 Worker 的网站来源：协议 + 域名（+ 端口），不带路径，多个用英文逗号分隔。
+ALLOWED_ORIGINS = "https://sepfivepencer.github.io,http://localhost:8000"
+# 网页搜索服务："tavily" 或 "brave"，对应的 Key 用 SEARCH_API_KEY 机密设置。
+SEARCH_PROVIDER = "tavily"
+# 可选：Notion 登录链接过期（state 失效）时跳回的网址，必须属于 ALLOWED_ORIGINS。
+DEFAULT_RETURN_URL = "https://sepfivepencer.github.io/knowledge/"
+# 可选：单次请求最多调用多少次 Notion API。
+# 免费版 Workers 每次请求最多 50 个子请求，调用 Notion 和读写 KV 都可能计入，保持 40 留出余量；
+# 付费版上限高得多，可以调到 500。
+NOTION_CALL_BUDGET = "40"
+
+# 机密不要写在这个文件里，用 `npx wrangler secret put <名字>` 逐个设置：
+#   NOTION_CLIENT_ID      Notion 公共连接（OAuth）的 client ID
+#   NOTION_CLIENT_SECRET  Notion 公共连接（OAuth）的 client secret
+#   SEARCH_API_KEY        Tavily 或 Brave Search 的 API Key

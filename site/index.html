@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>量化交易从 0 到 1 · 可视化知识库</title>
+<meta name="description" content="八站学习路线，从认识市场一路走到第一个实盘策略。每一站都有完整讲解、公式算例、可以拖动的交互实验、小测验和术语卡片。">
+<meta name="theme-color" content="#0a0a0f">
+<meta name="color-scheme" content="dark">
+<meta property="og:type" content="website">
+<meta property="og:title" content="量化交易从 0 到 1 · 可视化知识库">
+<meta property="og:description" content="八站学习路线：市场、Python、数据、策略、回测、风控、实盘、机器学习。">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700;900&amp;family=Syne:wght@700;800&amp;display=swap" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="assets/style.css">
+<link rel="stylesheet" href="assets/viz.css">
+<link rel="stylesheet" href="assets/connect.css">
+<script src="config.js" defer></script>
+<script src="assets/api.js" defer></script>
+<script src="assets/connect.js" defer></script>
+<script src="assets/viz.js" defer></script>
+<script src="assets/hero.js" defer></script>
+<script src="assets/app.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#app">跳到正文</a>
+<div id="cur" aria-hidden="true"></div>
+<div id="readbar" aria-hidden="true"></div>
+<div id="sweep" aria-hidden="true"><svg><path class="sw-g" pathLength="1"/><path class="sw-l" pathLength="1"/></svg></div>
+
+<nav class="nav" aria-label="主导航">
+ <a class="brand" href="#/"><i aria-hidden="true"></i>量化 0→1</a>
+ <ul>
+  <li><a class="nv-route" href="#/route" data-nav="route"><span class="nl">路线</span></a></li>
+  <li><a href="#/search" data-nav="search"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg><span class="nl">搜索</span></a></li>
+  <li><a href="#/notes" data-nav="notes"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5.5 3.5h9l4 4v13h-13z"/><path d="M14 3.5V8h4.5M8.5 12.5h7M8.5 16h5"/></svg><span class="nl">我的笔记</span></a></li>
+  <li><a class="bk" href="#/export" data-nav="export"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 9h17l-1.7 10.3a1 1 0 0 1-1 .7H6.2a1 1 0 0 1-1-.7z"/><path d="M8.5 9 12 4l3.5 5"/></svg><span class="nl">导出篮</span><span class="cnt" id="kb-basket-count">0</span></a></li>
+  <li><a class="prog" href="#/route" aria-label="学习进度"><svg viewBox="0 0 44 44" aria-hidden="true"><circle class="r0" cx="22" cy="22" r="19"/><circle class="r1" cx="22" cy="22" r="19" stroke-dasharray="0 119.4"/></svg><b aria-hidden="true">0/8</b></a></li>
+ </ul>
+</nav>
+
+<main id="app" tabindex="-1">
+ <div class="boot"><svg class="pls" viewBox="0 0 160 40" aria-hidden="true"><path d="M0 20h56l8-14 10 28 8-14h78"/></svg><span>正在载入知识库…</span></div>
+</main>
+
+<footer class="foot" data-run>
+ <div class="mq" aria-hidden="true"><div class="mqi"><span>量化交易</span><span>从 <b>0</b> 到 <b>1</b></span><span>量化交易</span><span>从 <b>0</b> 到 <b>1</b></span><span>量化交易</span><span>从 <b>0</b> 到 <b>1</b></span><span>量化交易</span><span>从 <b>0</b> 到 <b>1</b></span></div></div>
+ <p class="fn"><span>量化交易从零到一 · 可视化知识库</span><span>内容仅供学习交流，不构成投资建议；实验图表使用随机生成的示例行情</span></p>
+</footer>
+
+<div id="toast" role="status" aria-live="polite"></div>
+<noscript><p style="padding:120px 24px;text-align:center">这个知识库需要开启 JavaScript 才能浏览。</p></noscript>
+</body>
+</html>
