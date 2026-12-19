@@ -71,7 +71,7 @@ function toast(msg, ms = 2800) {
 }
 function burst(x, y) {
   if (RM) return;
-  const b = document.createElement('div'), cols = ['#ff3355', '#7ae0ff', '#f4f1ea', '#ffb86b', '#ff3355', '#3ddc97'];
+  const b = document.createElement('div'), cols = ['#c93d32', '#2a74a8', '#1f3349', '#a66d14', '#c93d32', '#367c45'];
   b.className = 'burst'; b.style.left = x + 'px'; b.style.top = y + 'px';
   let h = '';
   for (let i = 0; i < 28; i++) {
