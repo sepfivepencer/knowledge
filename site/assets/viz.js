@@ -136,7 +136,7 @@ ${leg([['ink', '收盘价 close'], ['sup', '滚动均值 ma'], ['band', '上下�
       `df[${s('upper')}] = df[${s('ma')}] + ${nn(k.toFixed(1))} * df[${s('std')}]`,
       `df[${s('lower')}] = df[${s('ma')}] - ${nn(k.toFixed(1))} * df[${s('std')}]`,
       `df[${s('z')}]     = (df[${s('close')}] - df[${s('ma')}]) / df[${s('std')}]`].join('\n');
-    if (!RM) $$('.vz-hot', code).forEach(x => x.animate([{ background: 'rgba(255,184,107,.35)' }, { background: 'transparent' }], { duration: 700 }));
+    if (!RM) $$('.vz-hot', code).forEach(x => x.animate([{ background: 'rgba(190,128,30,.35)' }, { background: 'transparent' }], { duration: 700 }));
     const a = Math.max(0, win - 3), na = '<span class="vz-na">NaN</span>', f2 = v => v == null ? na : v.toFixed(2);
     cap.textContent = `df.iloc[${a}:${a + 5}]：第 ${win - 1} 行起才有值`;
     tb.innerHTML = [0, 1, 2, 3, 4].map(j => a + j).map(i => `<tr${i === win - 1 ? ' class="vz-first"' : ''}><td>${i}</td><td>${p[i].toFixed(2)}</td><td>${f2(ma[i])}</td><td>${f2(sd[i])}</td><td>${sd[i] ? ((p[i] - ma[i]) / sd[i]).toFixed(2) : na}</td></tr>`).join('');
@@ -321,7 +321,7 @@ ${leg([['acc', '当前设置的策略净值'], ['dash', '对照：另一种成�
       return { f, s, tr: sharpe(R.rt.slice(s, T0 - 1)), te: sharpe(R.rt.slice(T0 - 1)) };
     }));
   }
-  const col = v => { const a = clamp(Math.abs(v) / 1.6, .06, .9); return v >= 0 ? `rgba(255,51,85,${a.toFixed(2)})` : `rgba(61,220,151,${a.toFixed(2)})`; };
+  const col = v => { const a = clamp(Math.abs(v) / 1.6, .06, .9); return v >= 0 ? `rgba(201,61,50,${a.toFixed(2)})` : `rgba(54,124,69,${a.toFixed(2)})`; };
   function paintHeat(show) {
     if (!grid) compute();
     heat.innerHTML = `<div class="vz-heat" style="--cols:${SL.length}"><span class="vz-hc">快线 \\ 慢线</span>${SL.map(s => `<span class="vz-hc">MA${s}</span>`).join('')}${grid.map((row, i) => `<span class="vz-hc">MA${FA[i]}</span>` + row.map((g, j) => `<span class="vz-cell" data-i="${i}" data-j="${j}" style="--hb:${col(g.tr)}">${show ? g.tr.toFixed(1) : ''}</span>`).join('')).join('')}</div>`;
