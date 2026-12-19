@@ -321,7 +321,7 @@ ${leg([['acc', '当前设置的策略净值'], ['dash', '对照：另一种成�
       return { f, s, tr: sharpe(R.rt.slice(s, T0 - 1)), te: sharpe(R.rt.slice(T0 - 1)) };
     }));
   }
-  const col = v => { const a = clamp(Math.abs(v) / 1.6, .06, .9); return v >= 0 ? `rgba(201,61,50,${a.toFixed(2)})` : `rgba(54,124,69,${a.toFixed(2)})`; };
+  const col = v => { const a = clamp(Math.abs(v) / 1.6, .06, .9); return v >= 0 ? `rgba(201,85,42,${a.toFixed(2)})` : `rgba(54,124,69,${a.toFixed(2)})`; };
   function paintHeat(show) {
     if (!grid) compute();
     heat.innerHTML = `<div class="vz-heat" style="--cols:${SL.length}"><span class="vz-hc">快线 \\ 慢线</span>${SL.map(s => `<span class="vz-hc">MA${s}</span>`).join('')}${grid.map((row, i) => `<span class="vz-hc">MA${FA[i]}</span>` + row.map((g, j) => `<span class="vz-cell" data-i="${i}" data-j="${j}" style="--hb:${col(g.tr)}">${show ? g.tr.toFixed(1) : ''}</span>`).join('')).join('')}</div>`;
