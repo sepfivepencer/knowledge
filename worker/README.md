@@ -79,7 +79,11 @@ npx wrangler secret put SEARCH_API_KEY
 
 ### 6. 检查允许的来源，再部署一次
 
-`wrangler.toml` 里的 `ALLOWED_ORIGINS` 默认已经包含 `https://sepfivepencer.github.io`。如果站点换了域名，把新域名（只写协议和域名，不带路径）加进去，多个用英文逗号分隔。然后：
+`wrangler.toml` 里的 `ALLOWED_ORIGINS` 已经包含站点现在的地址 `https://hpcis.me`（`sepfivepencer.github.io/knowledge/` 会自动跳转到这里）。如果站点换了域名，把新域名（只写协议和域名，不带路径）加进去，多个用英文逗号分隔。
+
+列表里的网站只登记了 https 地址，所以请在自定义域名所在的用户站点仓库里，打开 Pages 设置勾上 **Enforce HTTPS**。否则用 http 打开网站的访客连不上 Notion，也用不了搜索。
+
+改好后再部署一次：
 
 ```bash
 npx wrangler deploy

@@ -13,11 +13,12 @@ id = "REPLACE_WITH_YOUR_KV_NAMESPACE_ID"
 
 [vars]
 # 允许调用本 Worker 的网站来源：协议 + 域名（+ 端口），不带路径，多个用英文逗号分隔。
-ALLOWED_ORIGINS = "https://sepfivepencer.github.io,http://localhost:8000"
+# 站点实际地址是 https://hpcis.me/knowledge/（sepfivepencer.github.io/knowledge/ 会跳转过去）。
+ALLOWED_ORIGINS = "https://hpcis.me,https://sepfivepencer.github.io,http://localhost:8000"
 # 网页搜索服务："tavily" 或 "brave"，对应的 Key 用 SEARCH_API_KEY 机密设置。
 SEARCH_PROVIDER = "tavily"
 # 可选：Notion 登录链接过期（state 失效）时跳回的网址，必须属于 ALLOWED_ORIGINS。
-DEFAULT_RETURN_URL = "https://sepfivepencer.github.io/knowledge/"
+DEFAULT_RETURN_URL = "https://hpcis.me/knowledge/"
 # 可选：单次请求最多调用多少次 Notion API。
 # 免费版 Workers 每次请求最多 50 个子请求，调用 Notion 和读写 KV 都可能计入，保持 40 留出余量；
 # 付费版上限高得多，可以调到 500。

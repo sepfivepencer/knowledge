@@ -2,7 +2,7 @@
 
 一个简体中文的量化交易入门知识库：八个学习站点组成一条路线，每站都有完整讲解、可以拖动参数的小实验、术语卡片、测验和延伸资源。
 
-线上地址：<https://sepfivepencer.github.io/knowledge/>
+线上地址：<https://hpcis.me/knowledge/>（`sepfivepencer.github.io/knowledge/` 会自动跳转到这里）
 
 ## 有什么
 
@@ -39,8 +39,7 @@ python3 -m http.server 8000
 
 ## 发布
 
-1. 在仓库的 **Settings → Pages** 里，把 **Source** 设为 **GitHub Actions**。
-2. 推送到 `main` 分支，`.github/workflows/pages.yml` 会把 `site/` 发布出去。
+仓库的 Pages 来源已设为 GitHub Actions。推送到 `main` 且改动了 `site/` 时，`.github/workflows/pages.yml` 会自动发布；也可以在 Actions 页面手动运行“发布到 GitHub Pages”。
 
 ## 开启 Notion 与联网搜索
 
