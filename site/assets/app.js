@@ -544,6 +544,20 @@ function quizHTML(s) {
   const N = s.quiz.length, need = Math.ceil(N * .75), best = P.quiz[s.id];
   return `<div class="quiz" data-quiz><div class="qhead"><div><p class="ph">${N} 道题，答对 ${need} 道就能点亮本站</p><p class="qbest">${best != null ? `历史最好成绩：${best} / ${N}` : '还没有作答记录'}</p></div><p class="qs" aria-live="polite"><b>0</b> / ${N}</p></div><ol class="qlist">${s.quiz.map((q, k) => `<li class="q" data-q="${k}"><p class="qt" id="q-${k}"><i>Q${k + 1}</i><span>${esc(q.q)}</span></p><div class="qopts" role="group" aria-labelledby="q-${k}">${q.options.map((o, j) => `<button class="opt" type="button" data-o="${j}"><i aria-hidden="true">${'ABCD'[j]}</i><span>${esc(o)}</span></button>`).join('')}</div><div class="qfb" aria-live="polite"><div></div></div></li>`).join('')}</ol><div class="qres" aria-live="polite"></div></div>`;
 }
+function practiceHTML(s) {
+  const p = s.practice, src = ix => (ix || []).map(i => p.sources[i]).filter(Boolean);
+  const srcLine = ix => { const L = src(ix); return L.length ? `<p class="pr-src">出处：${L.map(x => `<a href="${esc(safeUrl(x.url))}" target="_blank" rel="noopener noreferrer">${esc(x.name.split('. ')[0])}</a>`).join('；')}</p>` : ''; };
+  const tabs = [['pits', '常见坑', p.pitfalls], ['fail', '实盘为何失效', p.failures], ['iv', '面试怎么问', p.interview]].filter(t => t[2] && t[2].length);
+  let h = `<p class="bsub">${esc(p.intro || '')}</p><div class="chips pr-tabs" role="tablist" aria-label="实战经验分类">${tabs.map(([k, t, L], j) => `<button class="chip" type="button" role="tab" id="pr-t-${k}" aria-controls="pr-p-${k}" aria-selected="${j === 0}" aria-pressed="${j === 0}" tabindex="${j === 0 ? 0 : -1}" data-pr="${k}">${t} <small>${L.length}</small></button>`).join('')}</div>`;
+  tabs.forEach(([k, , L], j) => {
+    let inner = '';
+    if (k === 'pits') inner = `<ol class="pr-list">${L.map(x => `<li class="pr-card"><h3>${esc(x.title)}</h3><dl><dt>现象</dt><dd>${esc(x.symptom)}</dd><dt>为什么</dt><dd>${esc(x.why)}</dd><dt>怎么自查</dt><dd>${esc(x.check)}</dd></dl>${srcLine(x.src)}</li>`).join('')}</ol>`;
+    if (k === 'fail') inner = `<ol class="pr-list">${L.map(x => `<li class="pr-card"><h3>${esc(x.title)}</h3><p>${esc(x.body)}</p>${srcLine(x.src)}</li>`).join('')}</ol>`;
+    if (k === 'iv') inner = `<p class="ph">先自己想一想怎么答，再点开看答题要点。</p>${L.map((x, i) => `<details class="pr-iv"><summary><i>Q${i + 1}</i><b>${x.level ? `<span class="pr-tag">${esc(x.level)}</span>` : ''}${esc(x.q)}</b><small>看要点</small></summary><div class="pr-body"><p>答题要点</p><ul>${x.points.map(t => `<li>${esc(t)}</li>`).join('')}</ul>${x.followup ? `<div class="pr-fu">${esc(x.followup)}</div>` : ''}${srcLine(x.src)}</div></details>`).join('')}`;
+    h += `<div class="pr-pane" role="tabpanel" id="pr-p-${k}" aria-labelledby="pr-t-${k}"${j ? ' hidden' : ''}>${inner}</div>`;
+  });
+  return h + `<p class="pr-note">这些内容根据公开论文和资料用自己的话整理，不是某一家机构的内部经验；具体数字以原文为准。</p>`;
+}
 function stageHTML(s) {
   const i = STAGES.indexOf(s), prev = STAGES[i - 1], next = STAGES[i + 1], dn = isDone(s.id), T = STAGES.length;
   const terms = (s.terms || []).map((t, k) => ({ term: t.term, i: k })).sort((a, b) => b.term.length - a.term.length), used = new Set();
@@ -555,11 +569,11 @@ function stageHTML(s) {
 <p class="tag kick"><a href="#/route">学习路线</a><span aria-hidden="true">/</span><span>第 ${s.n} 站，共 ${T} 站</span>${dn ? '<span class="badge">已点亮</span>' : ''}</p>
 <h1 aria-label="${esc(s.title)}"><span class="ln" aria-hidden="true">${chars(s.title)}</span></h1>
 <ul class="kws" aria-label="关键词">${s.keywords.map((k, j) => `<li style="--j:${j}">${esc(k)}</li>`).join('')}</ul>
-<p class="smeta">${s.sections.length} 节讲解 · 1 个交互实验 · ${s.quiz.length} 道测验 · ${s.terms.length} 个术语 · 约 ${mins} 分钟读完</p>
+<p class="smeta">${s.sections.length} 节讲解 · 1 个交互实验${s.lab ? ' · 1 个真实数据研究' : ''} · ${s.quiz.length} 道测验 · ${s.terms.length} 个术语 · 约 ${mins} 分钟读完</p>
 <ol class="mr" data-run style="--p:${(i / Math.max(1, T - 1)).toFixed(3)}" aria-label="路线位置">${STAGES.map(x => `<li data-n="${x.n}" data-id="${x.id}" class="${isDone(x.id) ? 'done' : ''}${x.id === s.id ? ' cur' : ''}"><a href="#/stage/${x.id}" aria-label="第 ${x.n} 站：${esc(x.title)}${isDone(x.id) ? '（已点亮）' : ''}"${x.id === s.id ? ' aria-current="page"' : ''}></a></li>`).join('')}</ol>
 </div><div class="bgn" aria-hidden="true">${pad2(s.n)}</div></header>
 <div class="sbody">`;
-  h += blk('intro', '导读', 'INTRO', `<h2 class="sr" id="intro-h">导读</h2><p class="lede2">${esc(s.summary)}</p><div class="goals"><p class="ph">读完这一站，你应该能够</p><ol>${s.goals.map((g, k) => `<li><i>${pad2(k + 1)}</i><span>${esc(g)}</span></li>`).join('')}</ol></div><nav class="toc" aria-label="本站目录"><p class="ph">本站目录</p><ol>${s.sections.map((x, k) => `<li><a href="#/stage/${s.id}/${k + 1}"><i>${pad2(k + 1)}</i>${esc(short(x.heading))}</a></li>`).join('')}<li><a href="#/stage/${s.id}/lab"><i>实验</i>${esc(info.t)}</a></li><li><a href="#/stage/${s.id}/quiz"><i>测验</i>小测验</a></li></ol></nav>`);
+  h += blk('intro', '导读', 'INTRO', `<h2 class="sr" id="intro-h">导读</h2><p class="lede2">${esc(s.summary)}</p><div class="goals"><p class="ph">读完这一站，你应该能够</p><ol>${s.goals.map((g, k) => `<li><i>${pad2(k + 1)}</i><span>${esc(g)}</span></li>`).join('')}</ol></div><nav class="toc" aria-label="本站目录"><p class="ph">本站目录</p><ol>${s.sections.map((x, k) => `<li><a href="#/stage/${s.id}/${k + 1}"><i>${pad2(k + 1)}</i>${esc(short(x.heading))}</a></li>`).join('')}<li><a href="#/stage/${s.id}/lab"><i>实验</i>${esc(info.t)}</a></li>${s.lab ? `<li><a href="#/stage/${s.id}/research"><i>研究</i>${esc(s.lab.title)} · 真实数据</a></li>` : ''}${s.practice ? `<li><a href="#/stage/${s.id}/practice"><i>实战</i>常见坑 · 实盘为何失效 · 面试</a></li>` : ''}<li><a href="#/stage/${s.id}/quiz"><i>测验</i>小测验</a></li></ol></nav>`);
   s.sections.forEach((x, k) => {
     let inner = bh(`sec-${k + 1}`, esc(x.heading), `sec:${k}`) + `<div class="prose">${(x.body || []).map(t => `<p>${linkTerms(t, terms, used)}</p>`).join('')}${x.bullets && x.bullets.length ? `<ul>${x.bullets.map(t => `<li>${linkTerms(t, terms, used)}</li>`).join('')}</ul>` : ''}</div>`;
     if (x.formula) inner += `<figure class="fx"><figcaption>公式</figcaption><p class="fx-b">${fmtFormula(x.formula)}</p></figure>`;
@@ -567,8 +581,10 @@ function stageHTML(s) {
     h += blk(`sec-${k + 1}`, pad2(k + 1), `第 ${k + 1} 节`, inner, true);
     if (k + 1 === mid) h += blk('lab', '实验', 'LAB', bh('lab', esc(info.t)) + `<p class="bsub">${esc(info.d)}</p><div class="vizw" data-viz="${s.id}"><div class="vwait"><b>实验正在准备…</b><span>滚动到这里时自动载入。</span></div></div>`);
   });
+  if (s.lab && window.KBLab) h += blk('research', '研究', 'RESEARCH', bh('research', `研究实验室 · ${esc(s.lab.title)}`) + `<p class="bsub">用真实历史数据跑一个小研究：调参数、看 IC 和回撤，最后把你的判断写成一份研究笔记。代码可以直接修改。</p>` + KBLab.html(s));
   h += blk('terms', '术语', 'TERMS', bh('terms', `本站术语 · ${s.terms.length} 个`, 'terms') + `<p class="bsub">正文里带虚线的词都能悬停或点按查看解释。</p><div class="tgrid">${s.terms.map((t, k) => `<article class="tcard rv" id="term-${k}" tabindex="-1" style="--dl:${((k % 3) * .06).toFixed(2)}s"><h3>${esc(t.term)}</h3><p>${esc(t.def)}</p></article>`).join('')}</div>`);
-  if (s.pitfalls && s.pitfalls.length) h += blk('pits', '误区', 'PITFALLS', bh('pits', '新手常踩的坑', 'pits') + `<ol class="pits">${s.pitfalls.map((t, k) => `<li><i>${pad2(k + 1)}</i><span>${esc(t)}</span></li>`).join('')}</ol>`);
+  if (s.practice) h += blk('practice', '实战', 'PRACTICE', bh('practice', '实战经验', 'practice') + practiceHTML(s));
+  else if (s.pitfalls && s.pitfalls.length) h += blk('pits', '误区', 'PITFALLS', bh('pits', '新手常踩的坑', 'pits') + `<ol class="pits">${s.pitfalls.map((t, k) => `<li><i>${pad2(k + 1)}</i><span>${esc(t)}</span></li>`).join('')}</ol>`);
   if (s.code && s.code.src) h += blk('code', '代码', 'CODE', bh('code', '动手写一写', 'code') + `<p class="bsub">可以直接复制到 Jupyter 或本地 Python 里运行；示例数据和费率都是假设值。</p><figure class="code" aria-label="${esc(s.code.title)}"><div class="code-h"><span class="dots" aria-hidden="true"><b></b><b></b><b></b></span><span class="code-t">${esc(s.code.title)}</span><span class="code-l">${esc(s.code.lang || 'python')}</span><button class="chip" type="button" data-copy>复制代码</button></div><pre tabindex="0"><code>${hl(s.code.src)}</code></pre></figure>`);
   if (s.resources && s.resources.length) h += blk('res', '资源', 'LINKS', bh('res', '延伸学习资源', 'res') + `<p class="bsub">想学得更深，可以从这些公开资源继续。</p><ul class="rlist sm">${s.resources.map(r => resLi(r, false, 0, false)).join('')}</ul>`);
   h += blk('mine', '笔记', 'NOTES', bh('mine', '我的笔记与延伸搜索') + `<div data-notes></div><div class="sugg"><span>联网搜一搜：</span>${s.keywords.map(k => `${k} 量化`).concat((s.terms || []).slice(0, 3).map(t => t.term)).map(q => `<a class="chip" href="#/search/${encodeURIComponent(q)}">${esc(q)}</a>`).join('')}</div>`);
@@ -601,13 +617,22 @@ function mountStage(root, s) {
     const kind = el.dataset.exp; let item = null;
     if (kind.startsWith('sec:')) { const k = +kind.slice(4), x = s.sections[k]; item = { key: `${s.id}/sec-${k + 1}`, stage: s.id, kind: 'section', ref: k, title: `${s.title} · ${short(x.heading)}`, href: `#/stage/${s.id}/${k + 1}` }; }
     else {
-      const names = { terms: '术语表', pits: '常见误区', code: '代码示例', res: '延伸资源', quiz: '小测验' }, kinds = { terms: 'terms', pits: 'pitfalls', code: 'code', res: 'resources', quiz: 'quiz' };
+      const names = { terms: '术语表', pits: '常见误区', practice: '实战经验', code: '代码示例', res: '延伸资源', quiz: '小测验' }, kinds = { terms: 'terms', pits: 'pitfalls', practice: 'practice', code: 'code', res: 'resources', quiz: 'quiz' };
       if (kinds[kind]) item = { key: `${s.id}/${kinds[kind]}`, stage: s.id, kind: kinds[kind], title: `${s.title} · ${names[kind]}`, href: `#/stage/${s.id}/${kind}` };
     }
     let btn = null;
     try { btn = item && K.exportButton(item); } catch (e) { console.error(e); }
     if (btn) el.appendChild(btn); else el.remove();
   });
+  // 研究实验室
+  if (s.lab && window.KBLab) { try { const lb = KBLab.mount(root, s); onDispose(() => lb.destroy()); } catch (e) { console.error(e); } }
+  // 实战经验：分类切换
+  const pt = $('.pr-tabs', root);
+  if (pt) {
+    const pick = b => { $$('[data-pr]', pt).forEach(x => { const on = x === b; x.setAttribute('aria-selected', String(on)); x.setAttribute('aria-pressed', String(on)); x.tabIndex = on ? 0 : -1; $('#pr-p-' + x.dataset.pr, root).hidden = !on; }); };
+    pt.addEventListener('click', e => { const b = e.target.closest('[data-pr]'); if (b) pick(b); });
+    pt.addEventListener('keydown', e => { if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return; const L = $$('[data-pr]', pt), i = L.indexOf(document.activeElement); if (i < 0) return; e.preventDefault(); const b = L[(i + (e.key === 'ArrowRight' ? 1 : L.length - 1)) % L.length]; pick(b); b.focus(); });
+  }
   const notes = $('[data-notes]', root);
   if (notes) {
     let d = null;
