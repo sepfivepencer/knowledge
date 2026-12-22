@@ -1135,7 +1135,263 @@
           "name": "Quantpedia",
           "url": "https://quantpedia.com/"
         }
-      ]
+      ],
+      "lab": {
+        "id": "momentum-ic",
+        "title": "动量因子研究",
+        "short": "动量因子",
+        "question": "在 2013–2018 年的美股大盘股里，过去涨得多的股票，接下来还会涨得多吗？",
+        "dataset": {
+          "url": "data/sp500-weekly.csv",
+          "var": "prices",
+          "name": "S&P 500 成分股周收盘价 · 2013-02 至 2018-02 · 470 只",
+          "source": {
+            "name": "Kaggle: S&P 500 stock data（camnugent，CC0 公共领域）",
+            "url": "https://www.kaggle.com/datasets/camnugent/sandp500"
+          }
+        },
+        "params": [
+          {
+            "id": "lookback",
+            "label": "回看窗口",
+            "min": 4,
+            "max": 52,
+            "step": 1,
+            "value": 26,
+            "unit": "周",
+            "hint": "用过去多少周的涨幅给股票排名"
+          },
+          {
+            "id": "skip",
+            "label": "跳过最近",
+            "min": 0,
+            "max": 4,
+            "step": 1,
+            "value": 1,
+            "unit": "周",
+            "hint": "最近几周的涨跌不算进因子，用来避开短期反转"
+          },
+          {
+            "id": "hold",
+            "label": "调仓间隔",
+            "min": 1,
+            "max": 8,
+            "step": 1,
+            "value": 4,
+            "unit": "周",
+            "hint": "每隔几周重新排名、换一次持仓"
+          },
+          {
+            "id": "groups",
+            "label": "分组数",
+            "min": 3,
+            "max": 10,
+            "step": 1,
+            "value": 5,
+            "unit": "组",
+            "hint": "按因子从低到高把股票平均分成几组"
+          },
+          {
+            "id": "cost",
+            "label": "单边成本",
+            "min": 0,
+            "max": 30,
+            "step": 1,
+            "value": 10,
+            "unit": "bp",
+            "hint": "每买或卖一次付出的佣金加滑点，1 bp 是 0.01%"
+          }
+        ],
+        "code": "# 动量因子研究：过去一段时间涨得多的股票，接下来还会涨得多吗？\n# 可以直接用的变量：prices（周收盘价，行是日期，列是股票代码）、P（上面滑块的参数）\nimport numpy as np\nimport pandas as pd\n\nL, S, H, G = P[\"lookback\"], P[\"skip\"], P[\"hold\"], P[\"groups\"]\ncost = P[\"cost\"] / 10000                 # 单边交易成本：bp 换成小数\n\n# 1. 因子：从 L 周前到 S 周前的累计涨幅（跳过最近 S 周，避开短期反转）\nfactor = prices.shift(S) / prices.shift(L) - 1\n\n# 2. 未来收益：从今天起持有 H 周的涨幅\nfwd = prices.shift(-H) / prices - 1\n\n# 3. 每隔 H 周调一次仓\ndates = [d for d in factor.dropna(how=\"all\").index[::H] if fwd.loc[d].notna().any()]\n\nic, rows = [], []\nheld = {\"long\": set(), \"short\": set()}\nfor d in dates:\n    f, r = factor.loc[d], fwd.loc[d]\n    ok = f.notna() & r.notna()\n    f, r = f[ok], r[ok]\n\n    # Rank IC：因子的排名和未来收益的排名有多一致（Spearman 相关系数）\n    ic.append(f.rank().corr(r.rank()))\n\n    # 按因子从低到高分成 G 组，第 G 组动量最强\n    grp = pd.qcut(f.rank(method=\"first\"), G, labels=False) + 1\n    gret = r.groupby(grp).mean()\n\n    # 换手：新调进组合的股票占比；买入新股票、卖出旧股票各付一次成本\n    trade = 0.0\n    for side, members in ((\"long\", f[grp == G].index), (\"short\", f[grp == 1].index)):\n        new = set(members)\n        trade += 1.0 if not held[side] else 2 * len(new - held[side]) / len(new)\n        held[side] = new\n\n    rows.append({\"date\": d, **{f\"G{k}\": gret[k] for k in gret.index},\n                 \"ls\": gret[G] - gret[1] - trade * cost, \"turn\": trade / 4})\n\nres = pd.DataFrame(rows).set_index(\"date\")\nic = pd.Series(ic, index=res.index)\n\nnav = (1 + res[\"ls\"]).cumprod()          # 多空组合（买第 G 组、卖空第 1 组）的净值\ndd = nav / nav.cummax() - 1              # 回撤：离历史最高点跌了多少\nper_year = 52 / H\nann = nav.iloc[-1] ** (per_year / len(nav)) - 1\nvol = res[\"ls\"].std() * np.sqrt(per_year)\n\nresult = {\n    \"ic_mean\": ic.mean(),\n    \"icir\": ic.mean() / ic.std(),\n    \"ic_pos\": (ic > 0).mean(),\n    \"ann\": ann,\n    \"vol\": vol,\n    \"sharpe\": ann / vol,\n    \"mdd\": dd.min(),\n    \"turnover\": res[\"turn\"].mean(),\n    \"ic\": ic,\n    \"nav\": nav,\n    \"dd\": dd,\n    \"groups\": res[[f\"G{k}\" for k in range(1, G + 1)]].mean() * per_year,\n}\nprint(f\"一共调仓 {len(res)} 次，每次大约 {ok.sum()} 只股票参与排序\")\nprint(f\"Rank IC 均值 {result['ic_mean']:.3f}，IC 为正的比例 {result['ic_pos']:.0%}\")\n",
+        "steps": [
+          "先用默认参数跑一次，记下 Rank IC 均值、IC 为正的比例和最大回撤，再看分组柱状图是不是从左到右一级比一级高。",
+          "把回看窗口拉到 52 周、跳过最近改成 4 周，这接近学术上常用的“12 减 1 个月”动量。结果变好了还是变差了？",
+          "把回看窗口改成 4 周、跳过 0 周、调仓间隔 1 周。IC 变成负数，说明短期内是涨多了会跌回来（短期反转），不是动量。",
+          "保持上一步的参数，把单边成本在 0 和 10 bp 之间来回切换，看年化收益差了多少。换手高的信号，成本往往决定生死。",
+          "最后写研究笔记：这个因子在这份数据上能不能用？你还需要什么数据才能下结论？"
+        ],
+        "note": {
+          "hypo": "例如：动量是行为偏差带来的，投资者对好消息反应不足，所以过去半年的赢家接下来一个月还会跑赢。",
+          "obs": "例如：IC 均值只有 0.02，为正的比例约 64%，分组收益只有最高组明显更好，中间几组没有单调性……",
+          "concl": "例如：信号很弱，扣成本后夏普只有 0.2，不能单独使用。下一步想在包含退市股票的数据上复测，并做行业中性化。"
+        },
+        "caveats": [
+          "幸存者偏差：只收录了 2018 年 2 月还在 S&P 500 里的股票，中途被剔除、退市的公司都不在里面，结果会偏乐观。",
+          "样本只有 5 年，而且大部分时间是牛市，不能代表熊市和急剧反弹时的表现。",
+          "价格已按拆股调整，几次分拆和录入错误做了手工修正，但没有把分红加回去。",
+          "等权组合、按收盘价成交、可以随意做空，都是理想化假设，实盘还要考虑借券和冲击成本。"
+        ]
+      },
+      "practice": {
+        "intro": "讲义告诉你策略是什么，这里讲做研究和上实盘时真正会遇到的问题。每条都附了出处，可以顺着去读原文。",
+        "pitfalls": [
+          {
+            "title": "只看多空组合的收益，不看多头那条腿",
+            "symptom": "多空组合的曲线很漂亮，但拆开以后发现，大部分收益来自做空最差的那一组。",
+            "why": "最差的那一组往往是小盘、流动性差、难以借券的股票，真实做空成本很高，有时根本借不到。A 股做空工具更少，多空收益基本拿不到。",
+            "check": "把多头组合单独拿出来，和等权基准比超额收益；再看空头组合的平均市值和成交额。只做多能不能赚钱，才是大多数人真正能用的结论。",
+            "src": [
+              5,
+              6
+            ]
+          },
+          {
+            "title": "等权组合悄悄放大了小盘股",
+            "symptom": "等权分组时因子很有效，一换成按市值加权，效果就大幅缩水甚至消失。",
+            "why": "很多因子的收益集中在市值最小的那批股票上。等权组合给小盘股和大盘股同样的权重，等于把这部分难以交易的收益放大了。",
+            "check": "同时跑等权和市值加权两个版本，或者先剔除市值最小的 20% 再回测。两个版本结论一致，才比较可信。",
+            "src": [
+              6
+            ]
+          },
+          {
+            "title": "因子其实是某个行业的影子",
+            "symptom": "动量最强的一组，在某段时间几乎全是同一个行业，比如 2017 年的科技股。",
+            "why": "如果没做行业中性化，因子赚的可能只是行业轮动的钱。行业风格一切换，因子就跟着翻车，而且风险远比看起来集中。",
+            "check": "看每一组里的行业分布；在每个行业内部单独排名（行业中性化）后重算 IC，看剩下多少。",
+            "src": [
+              7
+            ]
+          },
+          {
+            "title": "看一眼 IC 均值就下结论",
+            "symptom": "IC 均值是正的，就认为因子有效，没注意 IC 一会儿正一会儿负。",
+            "why": "IC 是一个随时间剧烈波动的序列，均值 0.02 可能只是运气。判断显著性要看 t 值，大约等于 IC 均值除以 IC 标准差再乘以根号下的期数。研究者同时试了很多因子时，门槛还要更高。",
+            "check": "同时看 ICIR、IC 为正的比例、分年度 IC，并算出 t 值。Harvey、Liu 和 Zhu 建议，在多重检验的背景下，新因子的 t 值至少要超过 3。",
+            "src": [
+              1
+            ]
+          },
+          {
+            "title": "照搬海外论文的参数，不在自己的市场上验证",
+            "symptom": "论文说 12 减 1 个月动量有效，直接搬到 A 股或加密货币上用。",
+            "why": "不同市场的投资者结构、涨跌停和做空制度都不同。同一个因子在一个市场是动量，在另一个市场可能变成反转。",
+            "check": "在自己要交易的市场、最近的样本上重新跑一遍，换几个回看窗口看结论稳不稳。本站实验里，把回看窗口缩到 4 周就能看到反转。",
+            "src": [
+              3,
+              4
+            ]
+          }
+        ],
+        "failures": [
+          {
+            "title": "论文一发表，因子就开始衰减",
+            "body": "McLean 和 Pontiff 复现了 97 个学术上发现的选股因子，发现它们在原论文样本期之外的收益平均下降约 26%，论文发表以后下降约 58%。部分原因是原始结果本来就有数据挖掘的成分，部分原因是大家知道以后都去交易，把利润分走了。所以回测里的因子收益，最好先打个对折再看。",
+            "src": [
+              0
+            ]
+          },
+          {
+            "title": "大家持有同样的仓位，一起踩踏",
+            "body": "2007 年 8 月，很多量化多空基金在几天内同时大幅亏损。Khandani 和 Lo 的分析认为，原因是这些基金持有高度相似的因子仓位，其中一家被迫降杠杆抛售，压低了其他人的持仓价格，引发连锁平仓。因子越受欢迎，这种拥挤风险越大，而回测里完全看不到。",
+            "src": [
+              2
+            ]
+          },
+          {
+            "title": "动量会在市场急剧反弹时崩溃",
+            "body": "Daniel 和 Moskowitz 发现，动量策略最惨的时期往往出现在熊市之后、市场突然大幅反弹的时候，比如 2009 年春天。此时空头组合里跌得最惨的股票反弹最猛，多空组合在几个月里亏掉多年的积累。动量的收益分布有明显的左尾，只看夏普比率会低估这个风险。",
+            "src": [
+              3
+            ]
+          },
+          {
+            "title": "高换手的信号被交易成本吃光",
+            "body": "Novy-Marx 和 Velikov 按换手率给学术因子分类，发现很多高换手的因子扣除交易成本后，收益已经不显著。短期反转就是典型：信号很强，但每周都要大幅调仓。在本站实验里把成本从 0 调到 10 bp，就能看到同样的事情。",
+            "src": [
+              5
+            ]
+          }
+        ],
+        "interview": [
+          {
+            "q": "什么是 IC 和 ICIR？Rank IC 达到 0.05 算好吗？",
+            "level": "基础",
+            "points": [
+              "IC 是因子值和下一期收益的横截面相关系数；Rank IC 用排名算（Spearman），不受极端值影响，更常用。",
+              "ICIR 是 IC 均值除以 IC 标准差，衡量信号稳不稳定。",
+              "对单个选股因子来说，Rank IC 均值稳定在 0.03 到 0.05 已经算有用。单看数值不够，还要结合 ICIR、覆盖的股票数和换手。",
+              "可以提一下主动管理基本定律：信息比率大约等于 IC 乘以根号下的独立下注次数，所以弱信号加上足够的宽度也能做出好策略。"
+            ],
+            "followup": "追问：为什么常用 Rank IC 而不是 Pearson IC？答题方向：收益率有肥尾，少数极端值会主导 Pearson 相关；排名更稳健，也更接近“选前几名”的实际用法。",
+            "src": [
+              8
+            ]
+          },
+          {
+            "q": "动量因子为什么通常要跳过最近一个月？",
+            "level": "基础",
+            "points": [
+              "最近一个月的收益有明显的短期反转效应：涨多的股票下个月倾向于回落。",
+              "反转来自流动性冲击、买卖价差反弹、对短期消息的过度反应等，和中期动量的成因不同。",
+              "把两者混在一起会互相抵消，所以经典做法是“12 减 1”：用过去 12 个月、去掉最近 1 个月的收益。"
+            ],
+            "followup": "追问：如果在 A 股上做动量，你会怎么调整？答题方向：先在 A 股样本上重新检验，不同回看窗口分别看 IC；短期反转可能更强，要特别注意涨跌停导致的无法成交。",
+            "src": [
+              4,
+              9
+            ]
+          },
+          {
+            "q": "你回测出一个夏普 2 的选股因子，上线前要检查什么？",
+            "level": "进阶",
+            "points": [
+              "数据：有没有前视偏差和幸存者偏差；财务数据是否按公告日而不是报告期对齐。",
+              "成本和容量：换手率多高，按真实成本和冲击成本扣完还剩多少；计划的资金规模下能不能成交。",
+              "稳健性：分年度、分市场环境、换参数是否都成立；一共试了多少个版本（多重检验）。",
+              "风险暴露：是不是市值、行业或已知风格因子的变体，中性化后还剩多少。",
+              "样本外：留一段完全没碰过的数据做最后检验，或者先用小资金模拟盘跑几个月。"
+            ],
+            "followup": "追问：如果上线三个月一直跑输，怎么判断是运气差还是因子失效？答题方向：先看实盘 IC 和回撤是否仍在回测分布的正常范围内；再检查因子暴露、成交价格和数据有没有偏离回测假设；最后看市场上同类因子是否一起回撤（拥挤）。",
+            "src": [
+              1,
+              0
+            ]
+          }
+        ],
+        "sources": [
+          {
+            "name": "McLean & Pontiff (2016). Does Academic Research Destroy Stock Return Predictability? Journal of Finance",
+            "url": "https://doi.org/10.1111/jofi.12365"
+          },
+          {
+            "name": "Harvey, Liu & Zhu (2016). … and the Cross-Section of Expected Returns. Review of Financial Studies",
+            "url": "https://doi.org/10.1093/rfs/hhv059"
+          },
+          {
+            "name": "Khandani & Lo (2011). What Happened to the Quants in August 2007? Journal of Financial Markets",
+            "url": "https://doi.org/10.1016/j.finmar.2010.07.005"
+          },
+          {
+            "name": "Daniel & Moskowitz (2016). Momentum Crashes. Journal of Financial Economics",
+            "url": "https://doi.org/10.1016/j.jfineco.2015.12.002"
+          },
+          {
+            "name": "Jegadeesh & Titman (1993). Returns to Buying Winners and Selling Losers. Journal of Finance",
+            "url": "https://doi.org/10.1111/j.1540-6261.1993.tb04702.x"
+          },
+          {
+            "name": "Novy-Marx & Velikov (2016). A Taxonomy of Anomalies and Their Trading Costs. Review of Financial Studies",
+            "url": "https://doi.org/10.1093/rfs/hhv063"
+          },
+          {
+            "name": "Hou, Xue & Zhang (2020). Replicating Anomalies. Review of Financial Studies",
+            "url": "https://doi.org/10.1093/rfs/hhy131"
+          },
+          {
+            "name": "Moskowitz & Grinblatt (1999). Do Industries Explain Momentum? Journal of Finance",
+            "url": "https://doi.org/10.1111/0022-1082.00146"
+          },
+          {
+            "name": "Wikipedia: Fundamental law of active management",
+            "url": "https://en.wikipedia.org/wiki/Fundamental_law_of_active_management"
+          },
+          {
+            "name": "Jegadeesh (1990). Evidence of Predictable Behavior of Security Returns. Journal of Finance",
+            "url": "https://doi.org/10.1111/j.1540-6261.1990.tb05110.x"
+          }
+        ]
+      }
     },
     {
       "id": "backtest",
@@ -1383,7 +1639,176 @@
           "name": "Wikipedia: Walk forward optimization",
           "url": "https://en.wikipedia.org/wiki/Walk_forward_optimization"
         }
-      ]
+      ],
+      "practice": {
+        "intro": "讲义讲了未来函数、幸存者偏差和过拟合的定义。这里讲它们在真实项目里会以什么样子出现，以及为什么回测漂亮的策略上了实盘会变差。",
+        "pitfalls": [
+          {
+            "title": "前视偏差藏在数据的“可得时间”里",
+            "symptom": "代码里没有任何 shift(-1)，回测却好得出奇。",
+            "why": "最常见的不是写错代码，而是数据本身。财报按报告期（比如 3 月 31 日）对齐，但真正公布要等到 4 月底；指数成分股用的是今天的名单；用当天收盘价算信号，又假设按同一个收盘价成交。",
+            "check": "给每个字段标出“什么时候能拿到”，按公告日对齐；信号统一滞后一根 K 线，用下一根的开盘价成交。把滞后从 0 改成 1，收益掉得越多，越说明之前有偷看。",
+            "src": [
+              0
+            ]
+          },
+          {
+            "title": "用现在的股票池回测过去",
+            "symptom": "直接下载“当前 S&P 500 成分股”或“当前 A 股列表”的历史行情来回测。",
+            "why": "今天还在名单里的，都是活下来、甚至涨上来的公司。中途退市、被剔除的公司不见了，结果自然偏乐观。本站研究实验室的数据就有这个问题，这是故意留着的教学例子。",
+            "check": "使用带历史成分和退市股票的数据库（point-in-time 数据），每个调仓日只用当天能看到的股票池。",
+            "src": [
+              1,
+              2
+            ]
+          },
+          {
+            "title": "成本和成交假设太理想",
+            "symptom": "回测里每笔都按收盘价全部成交，滑点设为零。",
+            "why": "真实交易有佣金、印花税、买卖价差和冲击成本；A 股还有涨跌停买不进卖不出、停牌、T+1 等限制。高换手策略对这些假设极其敏感。",
+            "check": "把成本设成你估计值的两倍再跑一次；剔除涨停时买入、跌停时卖出的成交；按日成交额的一个小比例限制单笔成交量。",
+            "src": [
+              3
+            ]
+          },
+          {
+            "title": "反复看测试集，测试集就变成了训练集",
+            "symptom": "在测试段上看结果、回去改参数、再看测试段，循环几十次以后，样本外和样本内一样好。",
+            "why": "每看一次测试集，就把它的信息泄露给了模型。试的版本越多，挑出来的最佳结果里运气的成分越大。Bailey 等人证明，只要尝试次数足够多，总能在纯噪声里找到夏普很高的策略。",
+            "check": "记录一共试了多少组参数和多少个想法；留一段最后才打开、只看一次的数据；用 deflated Sharpe ratio（扣除多重尝试影响的夏普）评估。",
+            "src": [
+              4,
+              5
+            ]
+          },
+          {
+            "title": "回测区间只覆盖了一种市场环境",
+            "symptom": "回测从 2019 年开始，曲线一路向上。",
+            "why": "策略可能只是适应了某一种行情，比如单边牛市或低波动环境。没经历过急跌、急涨和长时间震荡，就不知道它在这些时候会怎样。",
+            "check": "至少覆盖一轮完整的牛熊；按年份和按市场状态（上涨、下跌、震荡、高波动）分别统计收益和回撤。",
+            "src": [
+              6
+            ]
+          }
+        ],
+        "failures": [
+          {
+            "title": "你挑出来的最佳参数，往往是最幸运的参数",
+            "body": "从 100 组参数里挑夏普最高的一组，这个夏普里有一部分是运气。实盘时运气不会再来，表现就会回落到真实水平附近。Bailey 等人把这种情况量化为“回测过拟合概率”：在样本内排名靠前的参数，到样本外排到中位数以下的概率。好的做法是选参数平原上的一点，而不是最高的那个尖峰。",
+            "src": [
+              4
+            ]
+          },
+          {
+            "title": "规模上来以后，冲击成本不是线性增长的",
+            "body": "回测通常假设成交不影响价格。资金量变大后，每笔订单都会推动价格，而且冲击成本大致随成交量占比的平方根增长。一个在 100 万资金上很好的策略，到 1 亿可能就不赚钱了。上线前要估算策略容量。",
+            "src": [
+              7
+            ]
+          },
+          {
+            "title": "信号和成交之间有时间差",
+            "body": "回测用收盘价算信号并按收盘价成交，实盘只能在收盘后算完信号、第二天开盘交易。隔夜跳空、开盘价波动都会吃掉一部分收益，短周期策略尤其明显。在回测里把成交改成次日开盘价，就能提前看到这部分损耗。",
+            "src": [
+              0
+            ]
+          },
+          {
+            "title": "市场规则和参与者变了",
+            "body": "手续费下调、涨跌停幅度调整、交易时间变化、新的做市商或量化资金进场，都会改变一个策略赖以赚钱的条件。用很久以前的数据得出的结论，需要在最近的样本上单独验证。",
+            "src": [
+              8
+            ]
+          }
+        ],
+        "interview": [
+          {
+            "q": "什么是前视偏差？举一个不明显的例子。",
+            "level": "基础",
+            "points": [
+              "前视偏差是在回测的某个时点用了那时还拿不到的信息。",
+              "明显的例子是用当天收盘价算信号又按收盘价成交。",
+              "不明显的例子：财报按报告期而不是公告日对齐；用最新的指数成分股回测；用事后修正过的宏观数据；全样本做标准化，均值和方差里含有未来信息。"
+            ],
+            "followup": "追问：怎么在代码层面系统地避免？答题方向：每条数据带上可得时间戳；特征计算只用当前时点以前的窗口；信号和成交之间强制滞后一期；写一个测试，把未来数据打乱后结果不该变。",
+            "src": [
+              0
+            ]
+          },
+          {
+            "q": "时间序列为什么不能用普通的 k 折交叉验证？应该怎么做？",
+            "level": "进阶",
+            "points": [
+              "普通 k 折会随机打乱样本，用未来的数据训练、过去的数据测试，造成信息泄露。",
+              "金融标签常常有重叠，比如用未来 20 天收益做标签，相邻样本共享信息，打乱后泄露更严重。",
+              "常用做法：滚动或扩展窗口的前向验证（walk-forward）；如果要做交叉验证，就在训练集和测试集之间删掉重叠样本（purge）并留出间隔（embargo）。"
+            ],
+            "followup": "追问：walk-forward 有什么缺点？答题方向：每次只测一条路径，结果依赖切分起点；测试样本少、方差大，可以结合多条路径或组合式交叉验证。",
+            "src": [
+              9
+            ]
+          },
+          {
+            "q": "回测夏普 3，实盘只有 0.5，可能是哪些原因？",
+            "level": "进阶",
+            "points": [
+              "过拟合：参数或想法试得太多，挑中的是运气最好的版本。",
+              "偏差：前视偏差、幸存者偏差让回测偏乐观。",
+              "成本与成交：低估了滑点、冲击成本，忽略了涨跌停、停牌、借券约束。",
+              "容量：资金规模超过了策略能承受的成交量。",
+              "环境变化：因子变拥挤、市场规则或参与者改变。",
+              "答题时最好说清楚怎么逐一排查：先对比实盘成交价与回测假设，再看实盘信号与回测信号是否一致，最后看因子本身的表现。"
+            ],
+            "followup": "追问：如果只能做一件事来减少这种落差，你选什么？答题方向：没有标准答案，关键是讲出理由。比如严格保留一段只用一次的样本外数据，或者先上小资金实盘收集真实成本数据。",
+            "src": [
+              4,
+              5
+            ]
+          }
+        ],
+        "sources": [
+          {
+            "name": "Investopedia: Look-Ahead Bias",
+            "url": "https://www.investopedia.com/terms/l/lookaheadbias.asp"
+          },
+          {
+            "name": "Investopedia: Survivorship Bias",
+            "url": "https://www.investopedia.com/terms/s/survivorshipbias.asp"
+          },
+          {
+            "name": "Elton, Gruber & Blake (1996). Survivor Bias and Mutual Fund Performance. Review of Financial Studies",
+            "url": "https://doi.org/10.1093/rfs/9.4.1097"
+          },
+          {
+            "name": "Novy-Marx & Velikov (2016). A Taxonomy of Anomalies and Their Trading Costs. Review of Financial Studies",
+            "url": "https://doi.org/10.1093/rfs/hhv063"
+          },
+          {
+            "name": "Bailey, Borwein, López de Prado & Zhu: The Probability of Backtest Overfitting",
+            "url": "https://papers.ssrn.com/abstract=2326253"
+          },
+          {
+            "name": "Bailey & López de Prado (2014). The Deflated Sharpe Ratio. Journal of Portfolio Management",
+            "url": "https://doi.org/10.3905/jpm.2014.40.5.094"
+          },
+          {
+            "name": "Wikipedia: Walk forward optimization",
+            "url": "https://en.wikipedia.org/wiki/Walk_forward_optimization"
+          },
+          {
+            "name": "Wikipedia: Market impact",
+            "url": "https://en.wikipedia.org/wiki/Market_impact"
+          },
+          {
+            "name": "McLean & Pontiff (2016). Does Academic Research Destroy Stock Return Predictability? Journal of Finance",
+            "url": "https://doi.org/10.1111/jofi.12365"
+          },
+          {
+            "name": "López de Prado (2018). Advances in Financial Machine Learning. Wiley",
+            "url": "https://www.wiley.com/en-us/Advances+in+Financial+Machine+Learning-p-9781119482086"
+          }
+        ]
+      }
     },
     {
       "id": "risk",

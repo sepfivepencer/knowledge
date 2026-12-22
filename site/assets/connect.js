@@ -96,8 +96,8 @@ function exportButton(item) {
 function stageItems(s) {
   const it = [];
   s.sections.forEach((x, k) => it.push({ key: `${s.id}/sec-${k + 1}`, stage: s.id, kind: 'section', ref: k, title: `${s.title} · ${short(x.heading)}`, href: `#/stage/${s.id}/${k + 1}` }));
-  [['terms', '术语表', 'terms'], ['pitfalls', '常见误区', 'pits'], ['code', '代码示例', 'code'], ['quiz', '小测验', 'quiz'], ['resources', '延伸资源', 'res']].forEach(([k, t, a]) => {
-    if ((k === 'code' && !s.code) || (Array.isArray(s[k]) && !s[k].length)) return;
+  [['terms', '术语表', 'terms'], s.practice ? ['practice', '实战经验', 'practice'] : ['pitfalls', '常见误区', 'pits'], ['code', '代码示例', 'code'], ['quiz', '小测验', 'quiz'], ['resources', '延伸资源', 'res']].forEach(([k, t, a]) => {
+    if ((k === 'code' && !s.code) || (k === 'practice' && !s.practice) || (Array.isArray(s[k]) && !s[k].length)) return;
     it.push({ key: `${s.id}/${k}`, stage: s.id, kind: k, title: `${s.title} · ${t}`, href: `#/stage/${s.id}/${a}` });
   });
   return it;
@@ -121,6 +121,15 @@ const blocks = {
   },
   fromTerms(s) { return [H(2, '术语表')].concat((s.terms || []).map(t => LI([R(t.term, { bold: true }), R('：' + t.def)]))); },
   fromList(title, items, num) { return [H(2, title)].concat((items || []).map(t => LI(t, num))); },
+  fromPractice(s) {
+    const p = s.practice; if (!p) return [];
+    const cite = ix => { const L = (ix || []).map(i => p.sources[i]).filter(Boolean).map(x => R(x.name.split('. ')[0], { href: safeUrl(x.url) || undefined, italic: true })); return L.length ? [{ type: 'paragraph', rich: [R('出处：', { italic: true })].concat(L.flatMap((r, i) => i ? [R('；'), r] : [r])) }] : []; };
+    const out = [H(2, '实战经验')];
+    if (p.pitfalls && p.pitfalls.length) { out.push(H(3, '常见坑')); p.pitfalls.forEach(x => out.push({ type: 'toggle', rich: [R(x.title, { bold: true })], children: [P('现象：' + x.symptom), P('为什么：' + x.why), P('怎么自查：' + x.check)].concat(cite(x.src)) })); }
+    if (p.failures && p.failures.length) { out.push(H(3, '实盘为何失效')); p.failures.forEach(x => out.push({ type: 'toggle', rich: [R(x.title, { bold: true })], children: [P(x.body)].concat(cite(x.src)) })); }
+    if (p.interview && p.interview.length) { out.push(H(3, '面试怎么问')); p.interview.forEach((x, i) => out.push({ type: 'toggle', rich: [R(`Q${i + 1}. ${x.q}`)], children: x.points.map(t => LI(t)).concat(x.followup ? [{ type: 'callout', icon: '💬', rich: [R(x.followup)] }] : []).concat(cite(x.src)) })); }
+    return out;
+  },
   fromCode(s) { return s.code ? [H(2, s.code.title), { type: 'code', language: s.code.lang || 'python', rich: [R(s.code.src)], caption: [R('示例数据与费率均为假设值')] }] : []; },
   fromQuiz(s) { return [H(2, '小测验')].concat((s.quiz || []).map((q, i) => ({ type: 'toggle', rich: [R(`Q${i + 1}. ${q.q}`)], children: q.options.map((o, j) => LI(`${'ABCD'[j]}. ${o}`)).concat([{ type: 'paragraph', rich: [R(`答案：${'ABCD'[q.answer]}。`, { bold: true }), R(q.explain)] }]) }))); },
   fromResources(s) { return [H(2, '延伸资源')].concat((s.resources || []).map(r => LI([R(r.name, { bold: true, href: safeUrl(r.url) || undefined }), R(`（${[r.type, r.lang, r.free ? '免费' : ''].filter(Boolean).join(' · ')}）${r.note ? '：' + r.note : ''}`)]))); }
@@ -131,6 +140,7 @@ function itemBlocks(it) {
     case 'section': return s ? blocks.fromSection(s, +it.ref) : [];
     case 'terms': return s ? blocks.fromTerms(s) : [];
     case 'pitfalls': return s ? blocks.fromList('新手常踩的坑', s.pitfalls, true) : [];
+    case 'practice': return s ? blocks.fromPractice(s) : [];
     case 'code': return s ? blocks.fromCode(s) : [];
     case 'quiz': return s ? blocks.fromQuiz(s) : [];
     case 'resources': return s ? blocks.fromResources(s) : [];
@@ -236,6 +246,7 @@ const notes = {
   remove(id) { notes.put(notes.list().filter(x => x.id !== id)); if (basket.has('note/' + id)) basket.remove('note/' + id); },
   onChange(fn) { nl.add(fn); return () => nl.delete(fn); }
 };
+const srcBadge = n => n.source === 'notion' ? '<span class="badge">Notion</span>' : n.kind === 'research' ? '<span class="badge kb-rb">研究笔记</span>' : '<span class="badge mute">本地</span>';
 const noteItem = n => ({ key: 'note/' + n.id, kind: 'note', note: n.id, title: `笔记 · ${n.title || '无标题'}`, href: '#/notes' });
 const stageOpts = sel => `<option value="">不关联站点</option>${STAGES.map(s => `<option value="${s.id}"${s.id === sel ? ' selected' : ''}>第 ${s.n} 站 · ${esc(s.title)}</option>`).join('')}`;
 
@@ -348,7 +359,7 @@ function renderNotes(el) {
   $('[data-flt]', el).addEventListener('click', e => { const b = e.target.closest('[data-f]'); if (!b) return; flt = b.dataset.f; $$('[data-f]', el).forEach(x => x.setAttribute('aria-pressed', String(x === b))); paint(); });
   function card(n) {
     const s = BY[n.stage], body = n.blocks && n.blocks.length ? toHtml(n.blocks) : toHtml(blocks.fromText(n.text));
-    return `<article class="kb-note" data-id="${esc(n.id)}"><header><span class="badge ${n.source === 'notion' ? '' : 'mute'}">${n.source === 'notion' ? 'Notion' : '本地'}</span><h3>${n.icon ? `<span aria-hidden="true">${esc(n.icon)}</span> ` : ''}${esc(n.title || '无标题')}</h3></header>
+    return `<article class="kb-note" data-id="${esc(n.id)}"><header>${srcBadge(n)}<h3>${n.icon ? `<span aria-hidden="true">${esc(n.icon)}</span> ` : ''}${esc(n.title || '无标题')}</h3></header>
 <p class="kb-meta"><label><span class="sr">关联站点</span><select class="kb-input kb-mini" data-stage>${stageOpts(n.stage)}</select></label><span>${fmtDate(n.updated || n.created)}${n.truncated ? ' · 只导入了前面部分' : ''}</span></p>
 <div class="kb-doc kb-clip">${body || '<p class="kb-mute">（空白笔记）</p>'}</div>
 <div class="kb-acts"><button class="lnk" type="button" data-more aria-expanded="false">展开全文</button><span data-exp></span>${s ? `<a class="lnk" href="#/stage/${s.id}">去第 ${s.n} 站</a>` : ''}${n.url ? `<a class="lnk" href="${esc(n.url)}" target="_blank" rel="noopener noreferrer">在 Notion 打开 ↗</a>` : ''}<button class="lnk kb-del" type="button" data-del>删除</button></div></article>`;
@@ -386,7 +397,7 @@ function renderStageNotes(el, stageId) {
   const box = $('[data-list]', el);
   const paint = () => {
     const L = notes.list().filter(n => n.stage === stageId);
-    box.innerHTML = L.length ? `<ul class="kb-snl">${L.slice(0, 6).map(n => `<li><span class="badge ${n.source === 'notion' ? '' : 'mute'}">${n.source === 'notion' ? 'Notion' : '本地'}</span><b>${esc(n.title || '无标题')}</b><span>${esc(clip(n.text || plain((n.blocks || []).flatMap(b => b.rich || [])), 80))}</span></li>`).join('')}</ul>${L.length > 6 ? `<p class="kb-fine">还有 ${L.length - 6} 条，去“我的笔记”查看。</p>` : ''}` : '<p class="kb-fine">这一站还没有你的笔记。</p>';
+    box.innerHTML = L.length ? `<ul class="kb-snl">${L.slice(0, 6).map(n => `<li>${srcBadge(n)}<b>${esc(n.title || '无标题')}</b><span>${esc(clip(n.text || plain((n.blocks || []).flatMap(b => b.rich || [])), 80))}</span></li>`).join('')}</ul>${L.length > 6 ? `<p class="kb-fine">还有 ${L.length - 6} 条，去“我的笔记”查看。</p>` : ''}` : '<p class="kb-fine">这一站还没有你的笔记。</p>';
   };
   $('form', el).addEventListener('submit', e => {
     e.preventDefault();
